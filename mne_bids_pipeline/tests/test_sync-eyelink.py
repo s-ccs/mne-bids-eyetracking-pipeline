@@ -38,20 +38,27 @@ def test_check_heog_et_vars():
 
 def test_mark_calibration_as_bad(capsys):
     def _get_bads(raw):
-        bad_recalibration = [(a["description"], a["onset"], a["onset"] + a["duration"]) for a in raw.annotations if a["description"].startswith("BAD_Recalibrate")]
+        bad_recalibration = [(a["description"], a["onset"], a["onset"] + a["duration"]) 
+                             for a in raw.annotations if a["description"].startswith("BAD_Recalibrate")]
         return bad_recalibration
 
     cfg = SimpleNamespace(sync_calibration_string = ".* Recalibration (start|end) \\| (.*)")
 
     # SCENARIO 1: matching star and end
-    annots = mne.Annotations([10, 20], [0, 0], ['Note: Recalibration start | 1', 'Note: Recalibration end | 1'])
+    annots = mne.Annotations(
+        onset=[10, 20], 
+        duration=[0, 0], 
+        description=['Note: Recalibration start | 1', 'Note: Recalibration end | 1'])
     raw = _make_raw(annots)
     raw = _mark_calibration_as_bad(raw, cfg)
     bad_recalibration = _get_bads(raw)
     assert bad_recalibration == [('BAD_Recalibrate 1', 10, 20)]
 
     # SCENARIO 2: repeating starts
-    annots = mne.Annotations([10, 20], [0, 0], ['Note: Recalibration start | 1', 'Note: Recalibration start | 1'])
+    annots = mne.Annotations(
+        onset=[10, 20], 
+        duration=[0, 0], 
+        description=['Note: Recalibration start | 1', 'Note: Recalibration start | 1'])
     raw = _make_raw(annots)
     raw = _mark_calibration_as_bad(raw, cfg)
     bad_recalibration = _get_bads(raw)
@@ -59,7 +66,10 @@ def test_mark_calibration_as_bad(capsys):
     assert "Encountered apparent duplicate calibration event" in captured.out
 
     # SCENARIO 3: unmatching start and end
-    annots = mne.Annotations([10, 20, 30], [0, 0, 0], ['Note: Recalibration start | 1', 'Note: Recalibration end | 3', 'Note: Recalibration start | 2'])
+    annots = mne.Annotations(
+        onset=[10, 20, 30], 
+        duration=[0, 0, 0], 
+        description=['Note: Recalibration start | 1', 'Note: Recalibration end | 3', 'Note: Recalibration start | 2'])
     raw = _make_raw(annots)
     with pytest.raises(ValueError, match="could not be assigned membership"): _mark_calibration_as_bad(raw, cfg)
 
@@ -72,20 +82,31 @@ def test_sync(capsys):
         if not cfg.sync_eventtype_regex_et:
             cfg.sync_eventtype_regex_et = cfg.sync_eventtype_regex
         
-        et_sync_times = [annotation["onset"] for annotation in raw_et.annotations if re.search(cfg.sync_eventtype_regex_et,annotation["description"])]
-        sync_times    = [annotation["onset"] for annotation in raw.annotations    if re.search(cfg.sync_eventtype_regex,   annotation["description"])]
-        assert len(et_sync_times) == len(sync_times),f"Detected eyetracking and EEG sync events were not of equal size ({len(et_sync_times)} vs {len(sync_times)}). Adjust your regular expressions via 'sync_eventtype_regex_et' and 'sync_eventtype_regex' accordingly"
+        et_sync_times = [annotation["onset"] 
+                         for annotation in raw_et.annotations 
+                         if re.search(cfg.sync_eventtype_regex_et,annotation["description"])]
+        sync_times    = [annotation["onset"] 
+                         for annotation in raw.annotations    
+                         if re.search(cfg.sync_eventtype_regex,   annotation["description"])]
+        assert len(et_sync_times) == len(sync_times), (
+            f"Detected eyetracking and EEG sync events were not of equal size "
+            f"({len(et_sync_times)} vs {len(sync_times)}). "
+            f"Adjust your regular expressions via 'sync_eventtype_regex_et' "
+            f"and 'sync_eventtype_regex' accordingly."
+        )
         assert len(sync_times) > 1,f"Not enough distinct sync events for realignment ({len(sync_times)})"
 
         return et_sync_times, sync_times
 
 
-    annots_et = mne.Annotations(list(np.arange(1, 301, 1.0)),
-                        [0] * 300,
-                        ["sync_et"] * 300)
-    annots = mne.Annotations(list(np.arange(0, 300, 1.0)),
-                        [0] * 300 ,
-                        ["sync_eeg"] * 300)
+    annots_et = mne.Annotations(
+        onset=list(np.arange(1, 301, 1.0)),
+        duration=[0] * 300,
+        description=["sync_et"] * 300)
+    annots = mne.Annotations(
+        onset=list(np.arange(0, 300, 1.0)),
+        duration=[0] * 300 ,
+        description=["sync_eeg"] * 300)
 
     raw_et = _make_raw(annots_et, ch_name="xpos")
     raw    = _make_raw(annots, ch_name="eeg1")
