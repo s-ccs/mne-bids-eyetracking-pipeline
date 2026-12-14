@@ -59,7 +59,10 @@ def _mark_calibration_as_bad(raw, cfg):
         elif calib_status == last_status:
             logger.info(
                 **gen_log_kwargs(
-                    message=f"Encountered apparent duplicate calibration event ({calib_status}, {calib_idx}) - skipping"
+                    message=(
+                        f"Encountered apparent duplicate calibration event "
+                        f"({calib_status}, {calib_idx}) - skipping"
+                    )
                 )
             )
         elif calib_status == "start" and cur_idx is not None:
@@ -121,12 +124,16 @@ def get_input_fnames_sync_eyelink(
     if cfg.et_has_run:
         et_bids_basename.update(run=run)
 
-    # _update_for_splits(in_files, key, single=True) # TODO: Find out if we need to add this or not
+    # _update_for_splits(in_files, key, single=True)
+    # # TODO: Find out if we need to add this or not
 
     if not os.path.isfile(et_bids_basename):
         logger.info(
             **gen_log_kwargs(
-                message=f"Couldn't find {et_bids_basename} file. Trying suffix='physio' before checking .edf."
+                message=(
+                    f"Couldn't find {et_bids_basename} file. "
+                    f"Trying suffix='physio' before checking .edf."
+                )
             )
         )
         et_bids_basename.update(suffix="physio")
@@ -134,7 +141,10 @@ def get_input_fnames_sync_eyelink(
         if not os.path.isfile(et_bids_basename):
             logger.info(
                 **gen_log_kwargs(
-                    message=f"Also couldn't find {et_bids_basename}; checking .edf for suffix='et'."
+                    message=(
+                        f"Also couldn't find {et_bids_basename}; "
+                        f"checking .edf for suffix='et'."
+                    )
                 )
             )
             et_bids_basename.update(suffix="et", extension=".edf")
@@ -142,18 +152,25 @@ def get_input_fnames_sync_eyelink(
             if not os.path.isfile(et_bids_basename):
                 logger.error(
                     **gen_log_kwargs(
-                        message=f"Also didn't find {et_bids_basename} file, last try, edf with suffix _physio"
+                        message=(
+                            f"Also didn't find {et_bids_basename} file, "
+                            f"last try, edf with suffix _physio"
+                        )
                     )
                 )
                 et_bids_basename.update(suffix="physio")
                 if not os.path.isfile(et_bids_basename):
                     logger.error(
                         **gen_log_kwargs(
-                            message=f"Also didn't find {et_bids_basename} file, one of both needs to exist for ET sync."
+                            message=(
+                                f"Also didn't find {et_bids_basename} file, "
+                                f"one of both needs to exist for ET sync."
+                            )
                         )
                     )
                     raise FileNotFoundError(
-                        f"For run {run}, could neither find .asc or .edf eye-tracking file. Please double-check the file names."
+                        f"For run {run}, could neither find .asc or .edf eye-tracking "
+                        f"file. Please double-check the file names."
                     )
 
     key = f"et_run-{run}"
@@ -193,7 +210,8 @@ def sync_eyelink(
     )
     del bids_basename
 
-    # Ideally, this would be done in one of the previous steps where all folders are created (in `_01_init_derivatives_dir.py`).
+    # Ideally, this would be done in one of the previous steps where all folders
+    # are created (in `_01_init_derivatives_dir.py`).
     logger.info(
         **gen_log_kwargs(message="Create `misc` folder for eye-tracking events.")
     )
@@ -202,9 +220,9 @@ def sync_eyelink(
         out_dir_misc /= f"ses-{session}"
 
     out_dir_misc /= "misc"
-    out_dir_misc.mkdir(
-        exist_ok=True, parents=True
-    )  # TODO: Check whether the parameter settings make sense or if there is a danger that something could be accidentally overwritten
+    out_dir_misc.mkdir(exist_ok=True, parents=True)
+    # TODO: Check whether the parameter settings make sense or if there is a danger
+    #   that something could be accidentally overwritten
 
     out_files["eyelink_et_events"] = et_fname.copy().update(
         root=cfg.deriv_root, suffix="et_events", extension=".tsv"
@@ -234,8 +252,8 @@ def sync_eyelink(
         et_fname, find_overlaps=False
     )  # TODO: Make find_overlaps optional
 
-    # If the user did not specify a regular expression for the eye-tracking sync events, it is assumed that it's
-    # identical to the regex for the EEG sync events
+    # If the user did not specify a regular expression for the eye-tracking sync events,
+    # it is assumed that it's identical to the regex for the EEG sync events
     if not cfg.sync_eventtype_regex_et:
         cfg.sync_eventtype_regex_et = cfg.sync_eventtype_regex
 
@@ -250,7 +268,9 @@ def sync_eyelink(
         if re.search(cfg.sync_eventtype_regex, annotation["description"])
     ]
     assert len(et_sync_times) == len(sync_times), (
-        f"Detected eyetracking and EEG sync events were not of equal size ({len(et_sync_times)} vs {len(sync_times)}). Adjust your regular expressions via 'sync_eventtype_regex_et' and 'sync_eventtype_regex' accordingly"
+        f"Detected eyetracking and EEG sync events were not of equal size "
+        f"({len(et_sync_times)} vs {len(sync_times)}). Adjust your regular expressions "
+        f"via 'sync_eventtype_regex_et' and 'sync_eventtype_regex' accordingly."
     )
     assert len(sync_times) > 1, (
         f"Not enough distinct sync events for realignment ({len(sync_times)})"
@@ -258,20 +278,28 @@ def sync_eyelink(
     # logger.info(**gen_log_kwargs(message=f"{et_sync_times}"))
     # logger.info(**gen_log_kwargs(message=f"{sync_times}"))
 
-    # Check whether the eye-tracking data contains nan values. If yes replace them with zeros.
+    # Check whether the eye-tracking data contains nan values.
+    #       If yes replace them with zeros.
     if np.isnan(raw_et.get_data()).any():
         # Set all nan values in the eye-tracking data to 0 (to make resampling possible)
-        # TODO: Decide whether this is a good approach or whether interpolation (e.g. of blinks) is useful
-        # TODO: Decide about setting the values (e.g. for blinks) back to nan after synchronising the signals
-        # TODO: Tip: With `mne.preprocessing.annotate_nan` you could get the timings comparatively easy, and then after `realign_raw` put nans on top.
+        # TODO: Decide whether this is a good approach or whether interpolation
+        #       (e.g. of blinks) is useful
+        # TODO: Decide about setting the values (e.g. for blinks) back to nan after
+        #       synchronising the signals
+        # TODO: Tip: With `mne.preprocessing.annotate_nan` you could get the timings
+        #       comparatively easy, and then after `realign_raw` put nans on top.
         np.nan_to_num(raw_et._data, copy=False, nan=0.0)
         logger.info(
             **gen_log_kwargs(
-                message="The eye-tracking data contained nan values. They were replaced with zeros."
+                message=(
+                    "The eye-tracking data contained nan values. "
+                    "They were replaced with zeros."
+                )
             )
         )
 
-    # mne.preprocessing.eyetracking.interpolate_blinks(raw_et, buffer=(0.05, 0.05), interpolate_gaze=True)
+    # mne.preprocessing.eyetracking.interpolate_blinks
+    # (raw_et, buffer=(0.05, 0.05), interpolate_gaze=True)
 
     # Align the data
     mne.preprocessing.realign_raw(raw, raw_et, sync_times, et_sync_times)
@@ -281,7 +309,8 @@ def sync_eyelink(
 
     # Also add ET annotations to EEG
     # first mark et sync event descriptions so we can differentiate them later
-    # TODO: For now all ET events will be marked with ET and added to the EEG annotations, maybe later filter for certain events only
+    # TODO: For now all ET events will be marked with ET and added to the
+    #       EEG annotations, maybe later filter for certain events only
     raw_et.annotations.description = np.array(
         list(map(lambda desc: "ET_" + desc, raw_et.annotations.description))
     )
@@ -297,7 +326,8 @@ def sync_eyelink(
         )
     )
 
-    # the following code requires mne 1.11 - but there is a bug in reading eyelink-asc files so we can't use it
+    # the following code requires mne 1.11 - but there is a bug in reading
+    #       eyelink-asc files so we can't use it
     # shift = (raw.first_samp - raw_et.first_samp) / raw.info["sfreq"]
 
     # et_shifted = mne.Annotations(
@@ -326,7 +356,8 @@ def sync_eyelink(
 
     # Extract and concatenate eye-tracking event data frames
     et_dfs = raw_et._raw_extras[0]["dfs"]
-    df_list = []  # List to collect extracted data frames before concatenation
+    # List to collect extracted data frames before concatenation
+    df_list = []
 
     # Extract fixations, saccades and blinks data frames
     for df_name, trial_type in zip(
@@ -360,7 +391,8 @@ def sync_eyelink(
 
     # Synchronize eye-tracking events with EEG data
 
-    # Recalculate regression coefficients (because the realign_raw function does not output them)
+    # Recalculate regression coefficients
+    #   (because the realign_raw function does not output them)
     # Code snippet from `mne.preprocessing.realign_raw` function:
     # https://github.com/mne-tools/mne-python/blob/b44c46ae7f9b6ffc5318b5d64f12906c1f2d875c/mne/preprocessing/realign.py#L69-L71
     poly = Polynomial.fit(x=et_sync_times, y=sync_times, deg=1)
@@ -371,7 +403,9 @@ def sync_eyelink(
     # Synchronize time stamps of ET events
     et_combined_df["onset"] = et_combined_df["onset"] * first_ord + zero_ord
     et_combined_df["end_time"] = et_combined_df["end_time"] * first_ord + zero_ord
-    # TODO: To be super correct, we would need to recalculate duration column as well - but typically the slope is so close to "1" that this would typically result in <1ms differences
+    # TODO: To be super correct, we would need to recalculate duration column as well
+    #   - but typically the slope is so close to "1" that this would typically
+    #   result in <1ms differences
 
     msg = "Saving synced eye-tracking events to disk."
     logger.info(**gen_log_kwargs(message=msg))
@@ -384,14 +418,21 @@ def sync_eyelink(
     tags = ("sync", "eyelink")
     title = "Synchronize Eyelink"
     caption = (
-        "The `realign_raw` function from MNE was used to align an Eyelink `asc` file to the M/EEG file."
+        "The `realign_raw` function from MNE was used to align an Eyelink `asc` file "
+        "to the M/EEG file."
         "The Eyelink-data was added as annotations and appended as new channels."
     )
     if cfg.sync_heog_ch is None or cfg.sync_et_ch is None:
         # we need both an HEOG channel and ET channel specified to do cross-correlation
-        msg = "HEOG and/or ET channel not specified; cannot produce cross-correlation for report."
+        msg = (
+            "HEOG and/or ET channel not specified; cannot produce cross-correlation "
+            "for report."
+        )
         logger.info(**gen_log_kwargs(message=msg))
-        caption += "\nHEOG and/or eye tracking channels were not specified and no cross-correlation was performed."
+        caption += (
+            "\nHEOG and/or eye tracking channels were not specified and "
+            "no cross-correlation was performed."
+        )
         axes[0, 0].text(
             0.5,
             0.5,
@@ -445,7 +486,10 @@ def sync_eyelink(
         # calculate delay
         delay_idx = abs(corr).argmax() - midpoint
         delay_time = delay_idx * (raw.times[1] - raw.times[0])
-        caption += f"\nThere was an estimated synchronisation delay of {delay_idx} samples ({delay_time:.3f} seconds.)"
+        caption += (
+            f"\nThere was an estimated synchronisation delay of {delay_idx} "
+            f"samples ({delay_time:.3f} seconds.)"
+        )
 
     # regression between synced events
     # we assume here that these annotations are sequential pairs of the same event in raw and et. otherwise this will break
@@ -462,7 +506,8 @@ def sync_eyelink(
 
     if len(raw_onsets) != len(et_onsets):
         raise ValueError(
-            f"Lengths of raw {len(raw_onsets)} and ET {len(et_onsets)} onsets do not match."
+            f"Lengths of raw {len(raw_onsets)} and "
+            f"ET {len(et_onsets)} onsets do not match."
         )
     # regress and plot
     coef = np.polyfit(raw_onsets, et_onsets, 1)
