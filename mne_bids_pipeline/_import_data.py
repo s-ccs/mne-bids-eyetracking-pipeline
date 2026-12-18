@@ -612,20 +612,27 @@ def _find_breaks_func_by_gaps(
     events = None
     if cfg.task_event_regex is not None:
         msg = (
-            f"Finding breaks with a minimum duration of {cfg.min_break_duration} seconds, "
-            f"while ignoring triggers except for those that match the regex {cfg.task_event_regex}."
+            f"Finding breaks with a minimum duration of "
+            f"{cfg.min_break_duration} seconds, while ignoring triggers except for "
+            f"those that match the regex {cfg.task_event_regex}."
         )
         try:
             events, _ = mne.events_from_annotations(raw, regexp=cfg.task_event_regex)
         except ValueError:
             logger.warning(
                 **gen_log_kwargs(
-                    message=f"No annotations matched the provided task_event_regex ({cfg.task_event_regex}). "
+                    message=(
+                        f"No annotations matched the provided task_event_regex "
+                        f"({cfg.task_event_regex}). "
+                    )
                 )
             )
             return
     else:
-        msg = f"Finding breaks with a minimum duration of {cfg.min_break_duration} seconds."
+        msg = (
+            f"Finding breaks with a minimum duration of "
+            f"{cfg.min_break_duration} seconds."
+        )
     logger.info(**gen_log_kwargs(message=msg))
 
     break_annots = mne.preprocessing.annotate_break(
@@ -654,14 +661,21 @@ def _find_breaks_func_by_markers(
     run: str | None,
 ) -> None:
 
-    msg = f"Finding breaks between markers {cfg.break_start_regex} and {cfg.break_end_regex}."
+    msg = (
+        f"Finding breaks between markers {cfg.break_start_regex} "
+        f"and {cfg.break_end_regex}."
+    )
     logger.info(**gen_log_kwargs(message=msg))
 
     if cfg.modify_break_regex_func:
         break_start_regex, break_end_regex = cfg.modify_break_regex_func(
             raw, cfg.break_start_regex, cfg.break_end_regex
         )
-        msg = f"The regular expressions have been modified as following: \n Break_start_regex: {break_start_regex} \n Break_end_regex: {break_end_regex}"
+        msg = (
+            f"The regular expressions have been modified as following: \n "
+            f"Break_start_regex: {break_start_regex} \n "
+            f"Break_end_regex: {break_end_regex}"
+        )
         logger.info(**gen_log_kwargs(message=msg))
     else:
         break_start_regex = cfg.break_start_regex
@@ -679,7 +693,10 @@ def _find_breaks_func_by_markers(
     if not starts or not ends:
         logger.info(
             **gen_log_kwargs(
-                message=f"No complete break periods found(starts: {len(starts)}, ends: {len(ends)}); nothing to annotate."
+                message=(
+                    f"No complete break periods found(starts: {len(starts)}, "
+                    f"ends: {len(ends)}); nothing to annotate."
+                )
             )
         )
         return
@@ -691,8 +708,9 @@ def _find_breaks_func_by_markers(
             logger.warning(
                 **gen_log_kwargs(
                     message=(
-                        f"Found two break starts in a row (~{onset_prev:.2f}s and ~{onset_cur:.2f}s); "
-                        f"Not annotated until the next break start at {onset_cur:.2f}s. Manual inspection recommended."
+                        f"Found two break starts in a row (~{onset_prev:.2f}s and "
+                        f"~{onset_cur:.2f}s); Not annotated until the next break start "
+                        f"at {onset_cur:.2f}s. Manual inspection recommended."
                     )
                 )
             )
@@ -700,8 +718,9 @@ def _find_breaks_func_by_markers(
             logger.warning(
                 **gen_log_kwargs(
                     message=(
-                        f"Found two break ends in a row (~{onset_prev:.2f}s and ~{onset_cur:.2f}s); "
-                        f"a break start may be missing, so that break was not annotated. Manual inspection recommended."
+                        f"Found two break ends in a row (~{onset_prev:.2f}s and "
+                        f"~{onset_cur:.2f}s); a break start may be missing, so that "
+                        f"break was not annotated. Manual inspection recommended."
                     )
                 )
             )
@@ -742,7 +761,8 @@ def _find_breaks_func_by_markers(
 
     msg = (
         f"Found and annotated "
-        f"{len(break_annots) if break_annots else 'no'} break periods (including the beginning and end of the recording if applicable)."
+        f"{len(break_annots) if break_annots else 'no'} break periods "
+        f"(including the beginning and end of the recording if applicable)."
     )
     logger.info(**gen_log_kwargs(message=msg))
 

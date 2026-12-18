@@ -86,11 +86,12 @@ def plot_auto_scores(
 def visualize_bad_breaks(
     raw, break_start_regex=None, break_end_regex=None, modify_break_regex_func=None
 ):
-    """Visualization of BAD_break, BAD_ending and BAD_beginning annotations + underlying events"""
+    """Visualize BAD_break, BAD_ending, BAD_beginning annots + underlying events."""
     events = raw.annotations.to_data_frame(time_format=None)
     first_time = raw.first_time
 
-    # If breaks were annotated using break start and end regex, extract potentially modified regex
+    # If breaks were annotated using break start and end regex,
+    # extract potentially modified regex
     if break_start_regex and break_end_regex:
         if modify_break_regex_func:
             break_start_regex_new, break_end_regex_new = modify_break_regex_func(
@@ -111,7 +112,9 @@ def visualize_bad_breaks(
                 )
             ].index
         ]
-    else:  # In the case that breaks were identified using gaps, only use resulting break annotations
+    # In the case that breaks were identified using gaps,
+    # only use resulting break annotations
+    else:
         annotations = raw.annotations[
             events[
                 events["description"].astype(str).str.contains("BAD_break", regex=True)
@@ -148,7 +151,8 @@ def visualize_bad_breaks(
     ax[0].set_title("Break visualisation", loc="left", pad=12)
 
     handles, labels = ax[0].get_legend_handles_labels()
-    by_label = dict(zip(labels, handles))  # to avoid duplicate labels
+    # to avoid duplicate labels
+    by_label = dict(zip(labels, handles))
     ax[0].legend(
         by_label.values(),
         by_label.keys(),
@@ -172,7 +176,7 @@ def visualize_bad_breaks(
     table_data_with_header = [list(table_columns)] + [list(row) for row in table_data]
 
     # Add table to the plot
-    table = ax[1].table(
+    ax[1].table(
         cellText=table_data_with_header,
         cellLoc="center",
         loc="center",
@@ -187,7 +191,10 @@ def visualize_bad_breaks(
         ax[2].text(
             0.0,
             1,
-            f"(Modified) break start regex:\n{break_start_regex_new} \n \n (Modified) break end regex:\n{break_end_regex_new}",
+            (
+                f"(Modified) break start regex:\n{break_start_regex_new} \n \n "
+                f"(Modified) break end regex:\n{break_end_regex_new}"
+            ),
             fontsize=10,
             verticalalignment="top",
         )

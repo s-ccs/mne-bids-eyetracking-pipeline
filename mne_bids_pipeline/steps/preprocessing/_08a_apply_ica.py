@@ -149,7 +149,8 @@ def apply_ica_epochs(
 
     epochs = mne.read_epochs(in_files.pop("epochs").fpath, preload=True)
 
-    # Average reference should have already been set in _07_make_epochs.py, therefore we only apply it here
+    # Average reference should have already been set in _07_make_epochs.py,
+    # therefore we only apply it here
     if cfg.ica_use_icalabel:
         _set_eeg_reference(epochs, cfg=cfg, apply=True)
 
@@ -162,7 +163,8 @@ def apply_ica_epochs(
     epochs_cleaned = ica.apply(epochs.copy())  # Copy b/c works in-place!
 
     # Re-reference data (again) after applying ICA
-    # TODO: We decided against applying the reference again after the ICA because it's not yet clear whether that's necessary or desired
+    # TODO: We decided against applying the reference again after the ICA because
+    #       it's not yet clear whether that's necessary or desired
     # if cfg.eeg_reference == "average":
     #     epochs_cleaned.set_eeg_reference("average", projection=True).apply_proj()
     # else:
@@ -237,7 +239,8 @@ def apply_ica_raw(
     ica.apply(raw)
 
     # Re-reference data (again) after applying ICA
-    # TODO: We decided against applying the reference again after the ICA because it's not yet clear to us whether that's necessary or desired
+    # TODO: We decided against applying the reference again after the ICA because
+    #       it's not yet clear to us whether that's necessary or desired
     # if cfg.eeg_reference == "average":
     #     raw.set_eeg_reference("average", projection=True).apply_proj()
     # else:
