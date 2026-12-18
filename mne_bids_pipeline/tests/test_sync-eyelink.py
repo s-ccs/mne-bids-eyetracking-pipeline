@@ -1,3 +1,5 @@
+"""Test the sync-eyelink step."""
+
 import re
 from types import SimpleNamespace
 
@@ -21,6 +23,7 @@ def _make_raw(annots, ch_name="eeg1", duration=300.0, sfreq=100.0):
 
 
 def test_check_heog_et_vars():
+    """Test the _check_HEOG_ET_vars function with different scenarios."""
     # SCENARIO 1: 2 heog channels x 1 et channel
     cfg = SimpleNamespace(sync_heog_ch=("HEOGL", "HEOGR"), sync_et_ch="xpos_left")
     heog_ch, et_ch, bipolar = _check_HEOG_ET_vars(cfg)
@@ -43,6 +46,8 @@ def test_check_heog_et_vars():
 
 
 def test_mark_calibration_as_bad(capsys):
+    """Test the _mark_calibration_as_bad function with different scenarios."""
+
     def _get_bads(raw):
         bad_recalibration = [
             (a["description"], a["onset"], a["onset"] + a["duration"])
@@ -94,6 +99,7 @@ def test_mark_calibration_as_bad(capsys):
 
 
 def test_sync(capsys):
+    """Test the sync function with different scenarios."""
     # NOTE: chunks copy-pasted from sync_eyelink function.
     # corresponding changes needed if anything is altered
 

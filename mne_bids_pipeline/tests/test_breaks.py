@@ -1,3 +1,5 @@
+"""Test detection and annotation of breaks."""
+
 import re
 from types import SimpleNamespace
 
@@ -8,6 +10,11 @@ from mne_bids_pipeline._import_data import _find_breaks_func
 
 
 def _add_start_and_stop_experiment(raw, break_start_regex, break_end_regex) -> tuple:
+    """
+    Modify break start and end regex to include the first and last experiment events.
+
+    Helpful when these are not explicitly marked in the data.
+    """
     experiment_events_regex = r".*-trigger=0.*"
     experiment_annotations = [
         ann
@@ -24,6 +31,7 @@ def _add_start_and_stop_experiment(raw, break_start_regex, break_end_regex) -> t
 
 
 def make_raw(annots, duration=300.0, sfreq=100.0):
+    """Make a base raw object with annotations."""
     info = mne.create_info(1, sfreq, "eeg")
     raw = mne.io.RawArray(np.zeros((1, int(duration * sfreq))), info)
     raw.set_annotations(annots)
@@ -31,6 +39,7 @@ def make_raw(annots, duration=300.0, sfreq=100.0):
 
 
 def get_results(raw):
+    """Get the breaks from the raw object."""
     breaks = [
         (a["description"], a["onset"], a["onset"] + a["duration"])
         for a in raw.annotations
@@ -40,6 +49,7 @@ def get_results(raw):
 
 
 def test_break_removal(capsys):
+    """Test break removal by marker detection and gap detection."""
     mne.set_log_level("ERROR")
     base = dict(
         find_breaks=True,
@@ -64,7 +74,7 @@ def test_break_removal(capsys):
         }
     )
 
-    # SCENARIO 1.a: break removal by marker with perfectly matching start and end markers"
+    # SCENARIO 1.a: break removal by marker w/ perfectly matching start and end markers
     annots = mne.Annotations(
         [10, 80, 100, 170, 190, 260],
         [0] * 6,
@@ -87,7 +97,8 @@ def test_break_removal(capsys):
         ("BAD_ending", 260.0, duration - 1 / sfreq),
     ]
 
-    # SCENARIO 1.b: break removal by marker with non-matching start and end markers (two block_end (breal_start) in a row)
+    # SCENARIO 1.b: break removal by marker with non-matching start and end markers
+    # (two block_end (breal_start) in a row)
     annots = mne.Annotations(
         onset=[10, 100, 170, 190, 260],
         duration=[0] * 5,
@@ -110,7 +121,8 @@ def test_break_removal(capsys):
     captured = capsys.readouterr()
     assert "Found two break starts in a row" in captured.out
 
-    # SCENARIO 1.c: break removal by marker with non-matching start and end markers (two block_start (breal_end) in a row)
+    # SCENARIO 1.c: break removal by marker with non-matching start and end markers
+    # (two block_start (breal_end) in a row)
     annots = mne.Annotations(
         onset=[10, 100, 170, 190, 260],
         duration=[0] * 5,
@@ -183,7 +195,8 @@ def test_break_removal(capsys):
         ("BAD_ending", 260.0, duration - 1 / sfreq),
     ]
 
-    # SCENARIO 1.f: marker path, clean blocks, regex, no matches (no breaks should be found)
+    # SCENARIO 1.f: marker path, clean blocks, regex, no matches
+    # (no breaks should be found)
     raw = make_raw(
         mne.Annotations(
             onset=[10, 80, 100, 170, 190, 260],
@@ -195,7 +208,8 @@ def test_break_removal(capsys):
     breaks = get_results(raw)
     assert breaks == []
 
-    # SCENARIO 1.g: for dynamic modification of markers. no explicit marking for the start and end of the experiment.
+    # SCENARIO 1.g: for dynamic modification of markers.
+    # no explicit marking for the start and end of the experiment.
     raw = make_raw(
         mne.Annotations(
             onset=[10, 80, 100, 170, 190, 260],

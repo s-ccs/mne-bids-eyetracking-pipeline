@@ -17,7 +17,8 @@ def _set_eeg_reference(
     For ``"average"``, the reference is added as a projector. With ``apply=True``
     it is applied and the online reference channel dropped (full-rank data).
 
-    Online channel will be dropped after projection if ``cfg.drop_channel_after_rereference`` is True.
+    Online channel will be dropped after projection if
+    ``cfg.drop_channel_after_rereference`` is True.
     """
     if "eeg" not in cfg.ch_types or "eeg" not in inst:  # e.g., empty-room
         return inst

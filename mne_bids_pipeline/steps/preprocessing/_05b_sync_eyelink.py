@@ -497,7 +497,8 @@ def sync_eyelink(
         )
 
     # regression between synced events
-    # we assume here that these annotations are sequential pairs of the same event in raw and et. otherwise this will break
+    # we assume here that these annotations are sequential pairs of the same event
+    # in raw and et. otherwise this will break
     raw_onsets = [
         annot["onset"]
         for annot in raw.annotations

@@ -328,10 +328,12 @@ def assess_data_quality(
                 aggfunc=lambda x: True,
                 fill_value=False,
             )
+
             def color_map(x):
                 return (
-                            "background-color: #FFB3B3" if x else "background-color: #B3B3FF"
-                        )  # Colour-code whether a channel was marked as bad by an algorithm
+                    "background-color: #FFB3B3" if x else "background-color: #B3B3FF"
+                )  # Colour-code whether a channel was marked as bad by an algorithm
+
             styled_df = bad_channels_df.style.map(color_map)
 
             # Convert pandas df to html table and do some formatting
@@ -483,9 +485,15 @@ def _find_bads_pyprep(
         raw, reject_by_annotation=cfg.pyprep_reject_by_annotation
     )
     if cfg.pyprep_reject_by_annotation == "omit":
-        msg = "Excluding data segments with bad-annotations e.g. BAD_break for bad channel detection."
+        msg = (
+            "Excluding data segments with bad-annotations "
+            "e.g. BAD_break for bad channel detection."
+        )
     else:
-        msg = "BAD data segment annotations are ignored for bad channel detection i.e. the full recording is used."
+        msg = (
+            "BAD data segment annotations are ignored for bad channel detection "
+            "i.e. the full recording is used."
+        )
     logger.info(**gen_log_kwargs(message=msg))
     if cfg.pyprep_all_bads:
         msg = "Running pyprep all bads"
