@@ -328,9 +328,10 @@ def assess_data_quality(
                 aggfunc=lambda x: True,
                 fill_value=False,
             )
-            color_map = lambda x: (
-                "background-color: #FFB3B3" if x else "background-color: #B3B3FF"
-            )  # Colour-code whether a channel was marked as bad by an algorithm
+            def color_map(x):
+                return (
+                            "background-color: #FFB3B3" if x else "background-color: #B3B3FF"
+                        )  # Colour-code whether a channel was marked as bad by an algorithm
             styled_df = bad_channels_df.style.map(color_map)
 
             # Convert pandas df to html table and do some formatting

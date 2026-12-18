@@ -395,12 +395,12 @@ afterward, giving full-rank data.
 
 drop_channel_after_rereference: bool = False
 """
-Whether the reconstructed online reference channel should be dropped again after 
+Whether the reconstructed online reference channel should be dropped again after
 applyingan average reference.
 
-Note: As of 03-2026 the reference (calculated as a projection) is only applied when 
-    using ICLabel. In all other cases and outputs, `raw.apply_proj()` is needed to 
-    actually apply the reference. Thus, if the reference channel should be dropped 
+Note: As of 03-2026 the reference (calculated as a projection) is only applied when
+    using ICLabel. In all other cases and outputs, `raw.apply_proj()` is needed to
+    actually apply the reference. Thus, if the reference channel should be dropped
     after applying the reference, it has to be done manually by the user.
 """
 
@@ -640,9 +640,9 @@ break *ends* when the next block *begins*.
 
 modify_break_regex_func: Callable[[BaseRaw, str, str], tuple[str, str]] | None = None
 """
-A custom function to dynamically modify 
+A custom function to dynamically modify
 [`break_start_regex`][mne_bids_pipeline._config.break_start_regex] and
-[`break_end_regex`][mne_bids_pipeline._config.break_end_regex] patterns based on 
+[`break_end_regex`][mne_bids_pipeline._config.break_end_regex] patterns based on
 any information extracted from the `Raw` object or its annotations.
 
 The function must accept the following arguments:
@@ -655,10 +655,10 @@ The function must return a tuple of two regular expressions:
 - The new `break_start_regex` pattern to use.
 - The new `break_end_regex` pattern to use.
 
-A use case could be that there are only break start and stop markers in the data but 
-neither block start and stop markers nor start and stop experiment markers. In this 
-case the beginning and ending of the recording cannot be automatically annotated as 
-breaks. As a solution, start and stop of the experiment can be dynamically added to the 
+A use case could be that there are only break start and stop markers in the data but
+neither block start and stop markers nor start and stop experiment markers. In this
+case the beginning and ending of the recording cannot be automatically annotated as
+breaks. As a solution, start and stop of the experiment can be dynamically added to the
 regex depending on the first and last experimental event markers that have been sent.
 
 ???+ example "Example"
@@ -667,7 +667,7 @@ regex depending on the first and last experimental event markers that have been 
     # define this function in an extra Python file e.g. custom_config_functions.py
 
     from mne.io.base import BaseRaw
-    from typing import Tuple 
+    from typing import Tuple
     import re
 
     def add_start_and_stop_experiment(
@@ -677,7 +677,7 @@ regex depending on the first and last experimental event markers that have been 
     ) -> Tuple[str, str]:
         experiment_events_regex = r".*-trigger=0.*"
         experiment_annotations = [
-                ann for ann in raw.annotations 
+                ann for ann in raw.annotations
                 if re.search(experiment_events_regex, ann["description"])
         ]
         first_exp_event = re.escape(experiment_annotations[0]["description"])
@@ -1470,10 +1470,10 @@ Specify whether `run` is included in the eye-tracking data file name.
 ???+ example "Example"
     ``` python
     # Case with only one run and run is omitted in the file name.
-    et_has_run = False 
+    et_has_run = False
 
     # Case with multiple runs. Run specification from EEG data is used.
-    et_has_run = True  
+    et_has_run = True
     ```
 """
 
@@ -1484,34 +1484,34 @@ Specify whether `task` is included in the eye-tracking data file name.
 ???+ example "Example"
     ``` python
     # Case with only one task and task is omitted in the file name.
-    et_has_task = False 
+    et_has_task = False
 
-    # Case with multiple tasks. Task specification from EEG data is used. 
-    et_has_task = True  
+    # Case with multiple tasks. Task specification from EEG data is used.
+    et_has_task = True
     ```
 """
 
 sync_eventtype_regex: str = ""
 """
-Regular expression which will be used to select events in the EEG file for 
-synchronisation 
+Regular expression which will be used to select events in the EEG file for
+synchronisation
 
 ???+ example "Example"
     ```python
     # select all events with some text, immediately followed by "_grab_this"
-    sync_eventtype_regex = ".*_grab_this" 
+    sync_eventtype_regex = ".*_grab_this"
     ```
 """
 
 sync_eventtype_regex_et: str = ""
 """
-Regular expression which will be used to select events in the eye-tracking file 
-for synchronisation 
+Regular expression which will be used to select events in the eye-tracking file
+for synchronisation
 
 ???+ example "Example"
     ```python
     # select all events with some text, immediately followed by "_grab_that"
-    sync_eventtype_regex_et = ".*_grab_that" 
+    sync_eventtype_regex_et = ".*_grab_that"
     ```
 """
 sync_heog_ch: tuple[str, str] | str | None = None
@@ -1521,13 +1521,13 @@ The HEOG channel(s) to use for assessing synchronisation by means of cross corre
 ???+ example "Example"
     ```python
     # subtract the second channel from the first to make a bipolar HEOG channel
-    sync_heog_ch = ["HEOGL", "HEOGR"] 
+    sync_heog_ch = ["HEOGL", "HEOGR"]
 
     # use the HEOGL channel
     sync_heog_ch = "HEOGL"
 
     # skip HEOG cross correlation
-    sync_heog_ch = None 
+    sync_heog_ch = None
     ```
 """
 
@@ -1555,7 +1555,7 @@ Low-pass filter to apply to the HEOG channel. Filtered signal will not be saved.
 
 sync_plot_samps: int | tuple[int, int] | None = None
 """
-When displaying HEOG-ET cross-correlation, constrict plotting to sync_plot_samps[0] 
+When displaying HEOG-ET cross-correlation, constrict plotting to sync_plot_samps[0]
 to sync_plot_samps[1] around the midpoint
 
 ???+ example "Example"
@@ -1583,10 +1583,10 @@ pyprep_bad_chans: bool = False
 
 pyprep_reject_by_annotation: Literal["omit"] | None = "omit"
 """
-Whether to include BAD data segments (annotations starting with "BAD" or "bad" e.g. 
+Whether to include BAD data segments (annotations starting with "BAD" or "bad" e.g.
 "BAD_break") for the bad channel detection.
 
-When set to "omit" (Default), BAD data segments will be excluded. When set to "None" 
+When set to "omit" (Default), BAD data segments will be excluded. When set to "None"
 the annotations will be ignored.
 """
 

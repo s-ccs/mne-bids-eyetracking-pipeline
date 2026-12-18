@@ -86,7 +86,7 @@ def plot_auto_scores(
 def visualize_bad_breaks(
     raw, break_start_regex=None, break_end_regex=None, modify_break_regex_func=None
 ):
-    """Visualization of BAD_break, BAD_ending and BAD_beginning annotations + underlying events"""
+    """Visualization of BAD_break, BAD_ending and BAD_beginning annotations + underlying events."""
     events = raw.annotations.to_data_frame(time_format=None)
     first_time = raw.first_time
 
@@ -172,7 +172,7 @@ def visualize_bad_breaks(
     table_data_with_header = [list(table_columns)] + [list(row) for row in table_data]
 
     # Add table to the plot
-    table = ax[1].table(
+    ax[1].table(
         cellText=table_data_with_header,
         cellLoc="center",
         loc="center",

@@ -8,16 +8,21 @@ import pandas as pd
 from mne_bids import BIDSPath
 from numpy.polynomial.polynomial import Polynomial
 
-from ..._config_utils import (
+from mne_bids_pipeline._config_utils import (
     _bids_kwargs,
     _get_ss,
     _get_ssrt,
     get_runs_tasks,
 )
-from ..._logging import gen_log_kwargs, logger
-from ..._parallel import get_parallel_backend, parallel_func
-from ..._report import _open_report
-from ..._run import _prep_out_files, _update_for_splits, failsafe_run, save_logs
+from mne_bids_pipeline._logging import gen_log_kwargs, logger
+from mne_bids_pipeline._parallel import get_parallel_backend, parallel_func
+from mne_bids_pipeline._report import _open_report
+from mne_bids_pipeline._run import (
+    _prep_out_files,
+    _update_for_splits,
+    failsafe_run,
+    save_logs,
+)
 
 
 def _check_HEOG_ET_vars(cfg):
@@ -84,7 +89,7 @@ def get_input_fnames_sync_eyelink(
 ) -> dict:
 
     # Get from config file whether `task` is specified in the et file name
-    if cfg.et_has_task == True:
+    if cfg.et_has_task:
         et_task = task
     else:
         et_task = None
