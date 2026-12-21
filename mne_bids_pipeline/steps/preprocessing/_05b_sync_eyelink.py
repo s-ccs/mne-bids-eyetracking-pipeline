@@ -37,6 +37,29 @@ def _check_HEOG_ET_vars(cfg):
     return heog_ch, et_ch, bipolar
 
 
+def _xcorr_portions(*, heog: np.ndarray, et: np.ndarray) -> dict:
+    """Cross-correlate HEOG and ET on the full data and its first and last thirds.
+
+    Returns a dict mapping each portion's label to ``(lags, corr)``, with lags in
+    samples (lag 0 at ``len(corr) // 2``). Diverging peaks between the first and
+    last third indicate drift of the alignment over the recording.
+    """
+    from scipy.signal import correlate
+
+    n = len(heog)
+    third = n // 3
+    portions = {
+        "full": slice(None),
+        "first 1/3": slice(0, third),
+        "last 1/3": slice(n - third, n),
+    }
+    out = dict()
+    for label, sl in portions.items():
+        corr = correlate(heog[sl], et[sl], mode="same") / len(heog[sl])
+        out[label] = (np.arange(len(corr)) - len(corr) // 2, corr)
+    return out
+
+
 def _mark_calibration_as_bad(raw, cfg):
     # marks recalibration beginnings and ends as one bad segment
     cur_idx = None
@@ -177,7 +200,6 @@ def sync_eyelink(
 ) -> dict:
     """Run Sync for Eyelink."""
     import matplotlib.pyplot as plt
-    from scipy.signal import correlate
 
     raw_fname = in_files.pop(f"raw_run-{run}")
     et_fname = in_files.pop(f"et_run-{run}")
@@ -420,32 +442,39 @@ def sync_eyelink(
         et_array = raw.get_data(picks=et_ch, reject_by_annotation="omit")
         if len(et_array) > 1:
             et_array = et_array.mean(axis=0, keepdims=True)
-        # cross correlate them
-        corr = correlate(heog_array[0], et_array[0], mode="same") / heog_array.shape[1]
-        # plot cross correlation
+        # cross correlate them, on all data and on the first and last third
+        # to show whether the alignment drifts over time
+        portions = _xcorr_portions(heog=heog_array[0], et=et_array[0])
         # figure out how much we plot
-        midpoint = len(corr) // 2
         plot_samps = (
             (-cfg.sync_plot_samps, cfg.sync_plot_samps)
             if isinstance(cfg.sync_plot_samps, int)
             else cfg.sync_plot_samps
         )
-        if isinstance(plot_samps, tuple):
-            x_range = np.arange(plot_samps[0], plot_samps[1])
-            y_range = np.arange(midpoint + plot_samps[0], midpoint + plot_samps[1])
-        else:  # None
-            y_range = np.arange(len(corr))
-            x_range = y_range - midpoint
-        # plot
-        axes[0, 0].plot(x_range, corr[y_range], color="black")
+        styles = {
+            "full": dict(color="black"),
+            "first 1/3": dict(color="tab:blue", alpha=0.7),
+            "last 1/3": dict(color="tab:orange", alpha=0.7),
+        }
+        for label, (lags, corr) in portions.items():
+            # delay from the whole cross correlation, not just the plotted part
+            delay_idx = lags[np.abs(corr).argmax()]
+            delay_time = delay_idx / raw.info["sfreq"]
+            caption += (
+                f"\nEstimated synchronisation delay ({label}): "
+                f"{delay_idx} samples ({delay_time:.3f} seconds)."
+            )
+            if plot_samps is not None:
+                mask = (lags >= plot_samps[0]) & (lags < plot_samps[1])
+                lags, corr = lags[mask], corr[mask]
+            axes[0, 0].plot(
+                lags, corr, label=f"{label} (delay {delay_idx})", **styles[label]
+            )
         axes[0, 0].axvline(linestyle="--", alpha=0.3)
         axes[0, 0].set_title("Cross correlation HEOG and ET")
         axes[0, 0].set_xlabel("Samples")
         axes[0, 0].set_ylabel("X correlation")
-        # calculate delay
-        delay_idx = abs(corr).argmax() - midpoint
-        delay_time = delay_idx * (raw.times[1] - raw.times[0])
-        caption += f"\nThere was an estimated synchronisation delay of {delay_idx} samples ({delay_time:.3f} seconds.)"
+        axes[0, 0].legend()
 
     # regression between synced events
     # we assume here that these annotations are sequential pairs of the same event in raw and et. otherwise this will break
