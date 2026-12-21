@@ -1451,11 +1451,6 @@ sync_eyelink: bool = False
 Carry out eyelink syncing if True
 """
 
-remove_blink_saccades: bool = True
-"""
-Currently not implemented
-"""
-
 et_has_run: bool = False
 """
 Specify whether `run` is included in the eye-tracking data file name.

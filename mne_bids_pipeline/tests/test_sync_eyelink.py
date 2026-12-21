@@ -1,8 +1,14 @@
 """Test the Eyelink synchronisation helpers."""
 
+from types import SimpleNamespace
+
+import mne
 import numpy as np
 
-from mne_bids_pipeline.steps.preprocessing._05b_sync_eyelink import _xcorr_portions
+from mne_bids_pipeline.steps.preprocessing._05b_sync_eyelink import (
+    _mark_calibration_as_bad,
+    _xcorr_portions,
+)
 
 
 def test_xcorr_portions():
@@ -22,3 +28,29 @@ def test_xcorr_portions():
     assert len(lags) == len(corr) == n
     assert lags[n // 2] == 0
     assert len(out["first 1/3"][1]) == len(out["last 1/3"][1]) == n // 3
+
+
+def test_mark_calibration_as_bad_two_pairs():
+    """Every recalibration pair gets its own BAD_Recalibrate annotation."""
+    cfg = SimpleNamespace(
+        sync_calibration_string=r".* Recalibration (start|end) \| (.*)"
+    )
+    raw = mne.io.RawArray(np.zeros((1, 1000)), mne.create_info(1, 100.0))
+    raw.set_annotations(
+        mne.Annotations(
+            [1.0, 2.0, 3.0, 4.0],
+            0.0,
+            [
+                "x Recalibration start | 1",
+                "x Recalibration end | 1",
+                "x Recalibration start | 2",
+                "x Recalibration end | 2",
+            ],
+        )
+    )
+    bad = [
+        (a["onset"], a["duration"])
+        for a in _mark_calibration_as_bad(raw, cfg).annotations
+        if a["description"].startswith("BAD_Recalibrate")
+    ]
+    assert bad == [(1.0, 1.0), (3.0, 1.0)]

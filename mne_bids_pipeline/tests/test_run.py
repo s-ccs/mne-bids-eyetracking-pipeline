@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, TypedDict
 
 import mne
+import numpy as np
 import pandas as pd
 import pytest
 from h5io import read_hdf5
@@ -28,6 +29,9 @@ from mne_bids_pipeline.steps.preprocessing._01a_data_quality import (
 )
 from mne_bids_pipeline.steps.preprocessing._01a_data_quality import (
     get_input_fnames_data_quality,
+)
+from mne_bids_pipeline.steps.preprocessing._05b_sync_eyelink import (
+    _mark_calibration_as_bad,
 )
 
 BIDS_PIPELINE_DIR = Path(__file__).absolute().parents[1]
@@ -64,6 +68,10 @@ TEST_SUITE: dict[str, _TestOptionsT] = {
     "ds003775": {},
     "eeg_matchingpennies": {
         "dataset": "eeg_matchingpennies",
+    },
+    "eeg_eyelink": {
+        "dataset": "eeg_eyelink",
+        "steps": ("preprocessing",),
     },
     "ds000246": {
         "steps": (
@@ -352,6 +360,49 @@ def test_run(
         for prefix, runs in by_prefix.items():
             keys = [_run_sort_key(run) for run in runs]
             assert keys == sorted(keys), (prefix, runs)
+
+    if dataset == "eeg_eyelink":
+        _check_eyelink_sync(deriv_path=deriv_path, config_path=config_path)
+
+
+def _check_eyelink_sync(*, deriv_path: Path, config_path: Path) -> None:
+    """Check the outputs of the Eyelink sync step on the eeg_eyelink dataset."""
+    config = _import_config(config_path=config_path)
+    ses_path = deriv_path / "sub-030" / "ses-001"
+    stem = "sub-030_ses-001_task-freeviewing"
+    raw = mne.io.read_raw_fif(
+        ses_path / "eeg" / f"{stem}_run-1_proc-eyelink_raw.fif", verbose="error"
+    )
+    assert {"eyegaze", "pupil"} <= set(raw.get_channel_types(unique=True))
+    # every EEG sync trigger has its ET counterpart within one sample
+    eeg_on, et_on = [], []
+    for a in raw.annotations:
+        desc = a["description"]
+        if desc.startswith("ET_"):
+            if re.match(config.sync_eventtype_regex_et, desc.removeprefix("ET_")):
+                et_on.append(a["onset"])
+        elif re.search(config.sync_eventtype_regex, desc):
+            eeg_on.append(a["onset"])
+    assert len(eeg_on) == len(et_on) >= 20
+    np.testing.assert_allclose(et_on, eeg_on, atol=1 / raw.info["sfreq"])
+    # synced fixations, saccades and blinks within the EEG recording
+    et_events = pd.read_csv(
+        ses_path / "misc" / f"{stem}_et_events.tsv", sep="\t", keep_default_na=False
+    )
+    assert set(et_events["trial_type"]) == {"fixation", "saccade", "blink"}
+    assert et_events["onset"].between(0, raw.times[-1]).all()
+    # the recalibration, during which the eye tracker was off, is marked bad
+    _mark_calibration_as_bad(raw, config)
+    (bad,) = [a for a in raw.annotations if a["description"].startswith("BAD_Recal")]
+    gaps = [a for a in raw.annotations if a["description"] == "ET_BAD_ACQ_SKIP"]
+    assert len(gaps) == 1
+    assert bad["onset"] <= gaps[0]["onset"]
+    assert gaps[0]["onset"] + gaps[0]["duration"] <= bad["onset"] + bad["duration"]
+    # HEOG and ET cross-correlate at (nearly) zero delay, with no drift
+    report = next((ses_path / "eeg").glob("*_report.html")).read_text("utf-8")
+    delays = re.findall(r"synchronisation delay \((.+?)\): (-?\d+) samples", report)
+    assert {label for label, _ in delays} == {"full", "first 1/3", "last 1/3"}
+    assert all(abs(int(d)) <= 3 for _, d in delays), delays
 
 
 def _make_fake_bids_dataset(

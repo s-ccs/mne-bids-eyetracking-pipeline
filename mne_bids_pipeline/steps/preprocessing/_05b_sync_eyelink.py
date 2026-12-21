@@ -12,7 +12,6 @@ from ..._config_utils import (
     _bids_kwargs,
     _get_ss,
     _get_ssrt,
-    get_runs_tasks,
 )
 from ..._logging import gen_log_kwargs, logger
 from ..._parallel import get_parallel_backend, parallel_func
@@ -61,9 +60,13 @@ def _xcorr_portions(*, heog: np.ndarray, et: np.ndarray) -> dict:
 
 
 def _mark_calibration_as_bad(raw, cfg):
-    # marks recalibration beginnings and ends as one bad segment
+    # mark the span between each "Recalibration start" and its "end" as bad;
+    # collect the new annotations and append them after the loop, because
+    # appending re-sorts the annotations and would shift the indices the
+    # iterator walks, skipping annotations
     cur_idx = None
     cur_start_time = 0.0
+    bad_annots = []
     last_status = None
     for annot in raw.annotations:
         calib_match = re.match(cfg.sync_calibration_string, annot["description"])
@@ -72,9 +75,7 @@ def _mark_calibration_as_bad(raw, cfg):
         calib_status, calib_idx = calib_match.group(1), calib_match.group(2)
         if calib_idx == cur_idx and calib_status == "end":
             duration = annot["onset"] - cur_start_time
-            raw.annotations.append(
-                cur_start_time, duration, f"BAD_Recalibrate {calib_idx}"
-            )
+            bad_annots.append((cur_start_time, duration, calib_idx))
             cur_idx, cur_start_time = None, 0.0
         elif calib_status == "start" and cur_idx is None:
             cur_idx = calib_idx
@@ -90,6 +91,9 @@ def _mark_calibration_as_bad(raw, cfg):
                 f"Annotation {annot['description']} could not be assigned membership"
             )
         last_status = calib_status
+
+    for onset, duration, calib_idx in bad_annots:
+        raw.annotations.append(onset, duration, f"BAD_Recalibrate {calib_idx}")
 
     return raw
 
@@ -359,8 +363,8 @@ def sync_eyelink(
         df_list.append(df)
 
     et_combined_df = pd.concat(df_list, ignore_index=True)
-    et_combined_df.rename(columns={"time": "onset"}, inplace=True)
-    et_combined_df.sort_values(by="onset", inplace=True, ignore_index=True)
+    et_combined_df = et_combined_df.rename(columns={"time": "onset"})
+    et_combined_df = et_combined_df.sort_values(by="onset", ignore_index=True)
     et_combined_df = et_combined_df[  # Adapt column order
         [
             "onset",  # needs to be first (BIDS convention)
@@ -551,10 +555,6 @@ def get_config(
     # logger.info(**gen_log_kwargs(message=f"config {config}"))
 
     cfg = SimpleNamespace(
-        runs_tasks=get_runs_tasks(
-            config=config, subject=subject, session=session, which=("runs",)
-        ),
-        remove_blink_saccades=config.remove_blink_saccades,
         et_has_run=config.et_has_run,
         et_has_task=config.et_has_task,
         sync_eventtype_regex=config.sync_eventtype_regex,

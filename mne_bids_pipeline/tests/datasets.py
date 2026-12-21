@@ -35,6 +35,10 @@ DATASET_OPTIONS: dict[str, DATASET_OPTIONS_T] = {
         "web": "https://github.com/mne-tools/mne-data/releases/download/matchingpennies-1/eeg_matchingpennies.zip",  # noqa: E501
         "hash": "sha256:06bfbe52c50b9343b6b8d2a5de3dd33e66ad9303f7f6bfbe6868c3c7c375fafd",  # noqa: E501
     },
+    "eeg_eyelink": {  # 240 s of one subject, EEG + EyeLink, see its code/ folder
+        "web": "https://ndownloader.figshare.com/files/72877273",  # noqa: E501
+        "hash": "sha256:56798c49a47722880b456f8dfb2cd6dafbbb21dbd84db1bdce70941c10609f7c",  # noqa: E501
+    },
     "ds003104": {  # Anonymized "somato" dataset.
         "openneuro": "ds003104",
         "include": ["sub-01", "derivatives/freesurfer/subjects"],
