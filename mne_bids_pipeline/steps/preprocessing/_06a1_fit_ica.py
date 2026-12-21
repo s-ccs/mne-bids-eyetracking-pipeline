@@ -177,7 +177,7 @@ def run_ica(
         these_epochs = make_epochs(
             subject=subject,
             session=session,
-            task=cfg.all_tasks[0],
+            task=cfg.runs_tasks[0][1],
             conditions=cfg.conditions,
             raw=raw,
             event_id=event_id,
@@ -299,6 +299,8 @@ def run_ica(
     elif algorithm == "extended_infomax":
         algorithm = "infomax"
         fit_params = dict(extended=True)
+    if cfg.ica_fit_params:
+        fit_params = {**(fit_params or {}), **cfg.ica_fit_params}
 
     ica = ICA(
         method=algorithm,
@@ -331,7 +333,7 @@ def run_ica(
         exec_params=exec_params,
         subject=subject,
         session=session,
-        task=cfg.all_tasks[0],
+        task=cfg.runs_tasks[0][1],
     ) as report:
         report.add_epochs(
             epochs=epochs,
@@ -388,6 +390,7 @@ def get_config(
         ica_algorithm=config.ica_algorithm,
         ica_n_components=config.ica_n_components,
         ica_max_iterations=config.ica_max_iterations,
+        ica_fit_params=config.ica_fit_params,
         ica_decim=config.ica_decim,
         ica_reject=config.ica_reject,
         ica_use_icalabel=config.ica_use_icalabel,
@@ -427,7 +430,7 @@ def main(*, config: SimpleNamespace) -> None:
         )
         logs = parallel(
             run_func(
-                cfg=get_config(config=config, subject=subject),
+                cfg=get_config(config=config, subject=subject, session=session),
                 exec_params=config.exec_params,
                 subject=subject,
                 session=session,
