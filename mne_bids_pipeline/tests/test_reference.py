@@ -49,3 +49,26 @@ def test_set_eeg_reference(online_ref: str | None, apply: bool) -> None:
     np.testing.assert_allclose(raw.get_data(picks="Cz"), 0.0)
     raw = _make_raw().pick("mag")
     _set_eeg_reference(raw, cfg=cfg)
+
+
+@pytest.mark.parametrize("online_ref", [None, "M1", "CMS"])
+@pytest.mark.parametrize("template", [None, "colin27_1020"])
+def test_set_eeg_reference_montage(
+    online_ref: str | None, template: str | None
+) -> None:
+    """Test that positions are kept and the added channel gets a template one."""
+    cfg = SimpleNamespace(
+        ch_types=["eeg"],
+        eeg_reference="average",
+        eeg_online_reference_channel=online_ref,
+        eeg_template_montage=template,
+        drop_channel_after_rereference=False,
+    )
+    raw = _make_raw().set_montage("colin27_1020")
+    _set_eeg_reference(raw, cfg=cfg)
+    has_pos = {
+        ch["ch_name"]: np.isfinite(ch["loc"][:3]).all() for ch in raw.info["chs"]
+    }
+    assert all(has_pos[name] for name in ("Fz", "Cz", "Pz"))
+    if online_ref is not None:  # CMS is not in the template
+        assert has_pos[online_ref] == (template is not None and online_ref == "M1")
