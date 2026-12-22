@@ -553,6 +553,19 @@ workflows:
           <<: *filter_tags
 
       - cache_dataset:
+          name: cache_eeg_eyelink
+          dataset: eeg_eyelink
+          cache_key: &eeg_eyelink data-cache-eeg_eyelink-1
+          requires: [setup_env]
+          <<: *filter_tags
+      - test_dataset:
+          name: test_eeg_eyelink
+          test: eeg_eyelink
+          cache_key: *eeg_eyelink
+          requires: [cache_eeg_eyelink]
+          <<: *filter_tags
+
+      - cache_dataset:
           name: cache_MNE-funloc-data
           dataset: MNE-funloc-data
           cache_key: &MNE-funloc-data data-cache-MNE-funloc-data-5
@@ -659,6 +672,7 @@ workflows:
             - test_ds003392_otp_mxw
             - test_ds004229
             - test_eeg_matchingpennies
+            - test_eeg_eyelink
             - test_MNE-funloc-data
             - test_MNE-phantom-KIT-data
             - test_ERP_CORE_N400

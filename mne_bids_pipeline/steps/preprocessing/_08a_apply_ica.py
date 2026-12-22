@@ -275,8 +275,6 @@ def get_config(
     session: str | None,
 ) -> SimpleNamespace:
     cfg = SimpleNamespace(
-        baseline=config.baseline,
-        ica_reject=config.ica_reject,
         ica_use_icalabel=config.ica_use_icalabel,
         processing="eyelink"
         if config.sync_eyelink

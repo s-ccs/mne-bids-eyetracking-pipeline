@@ -12,7 +12,6 @@ from ..._config_utils import (
     _bids_kwargs,
     _get_ss,
     _get_ssrt,
-    get_runs_tasks,
 )
 from ..._logging import gen_log_kwargs, logger
 from ..._parallel import get_parallel_backend, parallel_func
@@ -37,10 +36,37 @@ def _check_HEOG_ET_vars(cfg):
     return heog_ch, et_ch, bipolar
 
 
+def _xcorr_portions(*, heog: np.ndarray, et: np.ndarray) -> dict:
+    """Cross-correlate HEOG and ET on the full data and its first and last thirds.
+
+    Returns a dict mapping each portion's label to ``(lags, corr)``, with lags in
+    samples (lag 0 at ``len(corr) // 2``). Diverging peaks between the first and
+    last third indicate drift of the alignment over the recording.
+    """
+    from scipy.signal import correlate
+
+    n = len(heog)
+    third = n // 3
+    portions = {
+        "full": slice(None),
+        "first 1/3": slice(0, third),
+        "last 1/3": slice(n - third, n),
+    }
+    out = dict()
+    for label, sl in portions.items():
+        corr = correlate(heog[sl], et[sl], mode="same") / len(heog[sl])
+        out[label] = (np.arange(len(corr)) - len(corr) // 2, corr)
+    return out
+
+
 def _mark_calibration_as_bad(raw, cfg):
-    # marks recalibration beginnings and ends as one bad segment
+    # mark the span between each "Recalibration start" and its "end" as bad;
+    # collect the new annotations and append them after the loop, because
+    # appending re-sorts the annotations and would shift the indices the
+    # iterator walks, skipping annotations
     cur_idx = None
     cur_start_time = 0.0
+    bad_annots = []
     last_status = None
     for annot in raw.annotations:
         calib_match = re.match(cfg.sync_calibration_string, annot["description"])
@@ -49,9 +75,7 @@ def _mark_calibration_as_bad(raw, cfg):
         calib_status, calib_idx = calib_match.group(1), calib_match.group(2)
         if calib_idx == cur_idx and calib_status == "end":
             duration = annot["onset"] - cur_start_time
-            raw.annotations.append(
-                cur_start_time, duration, f"BAD_Recalibrate {calib_idx}"
-            )
+            bad_annots.append((cur_start_time, duration, calib_idx))
             cur_idx, cur_start_time = None, 0.0
         elif calib_status == "start" and cur_idx is None:
             cur_idx = calib_idx
@@ -67,6 +91,9 @@ def _mark_calibration_as_bad(raw, cfg):
                 f"Annotation {annot['description']} could not be assigned membership"
             )
         last_status = calib_status
+
+    for onset, duration, calib_idx in bad_annots:
+        raw.annotations.append(onset, duration, f"BAD_Recalibrate {calib_idx}")
 
     return raw
 
@@ -177,7 +204,6 @@ def sync_eyelink(
 ) -> dict:
     """Run Sync for Eyelink."""
     import matplotlib.pyplot as plt
-    from scipy.signal import correlate
 
     raw_fname = in_files.pop(f"raw_run-{run}")
     et_fname = in_files.pop(f"et_run-{run}")
@@ -337,8 +363,8 @@ def sync_eyelink(
         df_list.append(df)
 
     et_combined_df = pd.concat(df_list, ignore_index=True)
-    et_combined_df.rename(columns={"time": "onset"}, inplace=True)
-    et_combined_df.sort_values(by="onset", inplace=True, ignore_index=True)
+    et_combined_df = et_combined_df.rename(columns={"time": "onset"})
+    et_combined_df = et_combined_df.sort_values(by="onset", ignore_index=True)
     et_combined_df = et_combined_df[  # Adapt column order
         [
             "onset",  # needs to be first (BIDS convention)
@@ -420,32 +446,39 @@ def sync_eyelink(
         et_array = raw.get_data(picks=et_ch, reject_by_annotation="omit")
         if len(et_array) > 1:
             et_array = et_array.mean(axis=0, keepdims=True)
-        # cross correlate them
-        corr = correlate(heog_array[0], et_array[0], mode="same") / heog_array.shape[1]
-        # plot cross correlation
+        # cross correlate them, on all data and on the first and last third
+        # to show whether the alignment drifts over time
+        portions = _xcorr_portions(heog=heog_array[0], et=et_array[0])
         # figure out how much we plot
-        midpoint = len(corr) // 2
         plot_samps = (
             (-cfg.sync_plot_samps, cfg.sync_plot_samps)
             if isinstance(cfg.sync_plot_samps, int)
             else cfg.sync_plot_samps
         )
-        if isinstance(plot_samps, tuple):
-            x_range = np.arange(plot_samps[0], plot_samps[1])
-            y_range = np.arange(midpoint + plot_samps[0], midpoint + plot_samps[1])
-        else:  # None
-            y_range = np.arange(len(corr))
-            x_range = y_range - midpoint
-        # plot
-        axes[0, 0].plot(x_range, corr[y_range], color="black")
+        styles = {
+            "full": dict(color="black"),
+            "first 1/3": dict(color="tab:blue", alpha=0.7),
+            "last 1/3": dict(color="tab:orange", alpha=0.7),
+        }
+        for label, (lags, corr) in portions.items():
+            # delay from the whole cross correlation, not just the plotted part
+            delay_idx = lags[np.abs(corr).argmax()]
+            delay_time = delay_idx / raw.info["sfreq"]
+            caption += (
+                f"\nEstimated synchronisation delay ({label}): "
+                f"{delay_idx} samples ({delay_time:.3f} seconds)."
+            )
+            if plot_samps is not None:
+                mask = (lags >= plot_samps[0]) & (lags < plot_samps[1])
+                lags, corr = lags[mask], corr[mask]
+            axes[0, 0].plot(
+                lags, corr, label=f"{label} (delay {delay_idx})", **styles[label]
+            )
         axes[0, 0].axvline(linestyle="--", alpha=0.3)
         axes[0, 0].set_title("Cross correlation HEOG and ET")
         axes[0, 0].set_xlabel("Samples")
         axes[0, 0].set_ylabel("X correlation")
-        # calculate delay
-        delay_idx = abs(corr).argmax() - midpoint
-        delay_time = delay_idx * (raw.times[1] - raw.times[0])
-        caption += f"\nThere was an estimated synchronisation delay of {delay_idx} samples ({delay_time:.3f} seconds.)"
+        axes[0, 0].legend()
 
     # regression between synced events
     # we assume here that these annotations are sequential pairs of the same event in raw and et. otherwise this will break
@@ -522,10 +555,6 @@ def get_config(
     # logger.info(**gen_log_kwargs(message=f"config {config}"))
 
     cfg = SimpleNamespace(
-        runs_tasks=get_runs_tasks(
-            config=config, subject=subject, session=session, which=("runs",)
-        ),
-        remove_blink_saccades=config.remove_blink_saccades,
         et_has_run=config.et_has_run,
         et_has_task=config.et_has_task,
         sync_eventtype_regex=config.sync_eventtype_regex,

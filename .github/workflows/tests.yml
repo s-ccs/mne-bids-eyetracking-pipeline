@@ -52,6 +52,9 @@ jobs:
           - os: ubuntu-latest
             dataset: ds003775
             python: "3.13"
+          - os: ubuntu-latest
+            dataset: eeg_eyelink
+            python: "3.12"
 
     env:
       MNE_BIDS_PIPELINE_LEGACY_WINDOWS: "false"
