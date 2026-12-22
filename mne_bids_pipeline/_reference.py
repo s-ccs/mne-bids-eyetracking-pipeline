@@ -31,8 +31,14 @@ def _set_eeg_reference(
             logger.info(**gen_log_kwargs(message=msg))
             with _ignore_warnings("Location for this channel is unknown"):
                 mne.add_reference_channels(inst, [online_ref], copy=False)
+            if cfg.eeg_template_montage:  # give the added channel a position
+                inst.set_montage(
+                    cfg.eeg_template_montage,
+                    match_case=False,
+                    match_alias=True,
+                    on_missing="ignore",  # the added channel may not be in it
+                )
         inst.set_eeg_reference("average", projection=True)
-        inst.set_montage(cfg.eeg_template_montage, match_case=False, match_alias=True)
     if apply:
         inst.apply_proj()
         if cfg.drop_channel_after_rereference and (online_ref in inst.ch_names):
